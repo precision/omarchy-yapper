@@ -2,8 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../../shared"
-import "../../shared/Format.js" as Format
+import "Format.js" as Format
 
 // Members of the Omarchy community who chose to be listed: their card,
 // a Message button when they welcome DMs, and Block.

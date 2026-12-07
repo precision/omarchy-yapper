@@ -2,8 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../../shared"
-import "../../shared/Format.js" as Format
+import "Format.js" as Format
 
 // "An update is available" card. Hidden when there is nothing to do.
 Rectangle {

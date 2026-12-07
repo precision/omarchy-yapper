@@ -3,8 +3,7 @@ import QtQuick.Controls
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../../shared"
-import "../../shared/Format.js" as Format
+import "Format.js" as Format
 
 // Find / create / invitations / rooms. Emits roomChosen(room) when the user
 // picks or lands in a room; the parent decides where to show it.

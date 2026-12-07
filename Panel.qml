@@ -164,7 +164,7 @@ Panel {
           // The host hands `bar` over after creating the panel; the body
           // reads it from its first frame, so wait for it.
           if (!root.bar) return
-          setSource("looks/omarchy/PopupContent.qml", {
+          setSource("ui/PopupContent.qml", {
             service: Qt.binding(function() { return root.service }),
             bar: Qt.binding(function() { return root.bar }),
             opened: Qt.binding(function() { return root.opened })

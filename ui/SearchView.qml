@@ -3,8 +3,7 @@ import QtQuick.Controls
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../../shared"
-import "../../shared/Format.js" as Format
+import "Format.js" as Format
 
 // Message search. Scope is one room or everything; results open the room
 // at the message. Encrypted rooms are scanned locally through recent

@@ -3,8 +3,7 @@ import QtQuick.Controls
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../../shared"
-import "../../shared/Format.js" as Format
+import "Format.js" as Format
 
 // Everything that stands between the user and a signed-in session, in
 // order: the daemon is missing, the daemon is not running, sign in, waiting

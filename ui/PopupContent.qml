@@ -4,8 +4,7 @@ import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../../shared"
-import "../../shared/Format.js" as Format
+import "Format.js" as Format
 
 // The bar popup's body for the Omarchy look. The root Panel.qml owns the
 // bar button, the popup frame and IPC; this is what goes inside.

@@ -3,8 +3,7 @@ import QtQuick.Controls
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../../shared"
-import "../../shared/Format.js" as Format
+import "Format.js" as Format
 
 // One room: recent history, live messages, composer. Set `room` (an object
 // from the service's room list or a command result) to show it; clear it

@@ -5,8 +5,7 @@ import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../../shared"
-import "../../shared/Format.js" as Format
+import "Format.js" as Format
 
 // One message. `header` shows avatar, name and time; a follow-up from the
 // same sender within a few minutes hides them and just adds the body.
