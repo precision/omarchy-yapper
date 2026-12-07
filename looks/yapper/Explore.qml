@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import qs.Ui
 import "../../shared"
 import "../../shared/Palettes.js" as Palettes
 import "../../shared/Format.js" as Format
@@ -119,6 +120,7 @@ Item {
 
   // Rooms
   Flickable {
+    id: exploreFlick
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: header.bottom
@@ -126,10 +128,13 @@ Item {
     anchors.leftMargin: ui.px(16)
     anchors.rightMargin: ui.px(16)
     anchors.topMargin: ui.px(12)
+    contentWidth: width
     contentHeight: listColumn.implicitHeight + ui.px(24)
     clip: true
+    flickableDirection: Flickable.VerticalFlick
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    WheelScroll { flickable: exploreFlick }
     Column {
       id: listColumn
       width: parent.width

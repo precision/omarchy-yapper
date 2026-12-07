@@ -256,10 +256,13 @@ Item {
             id: listFlick
             width: parent.width
             height: parent.height - y - developerRow.height - parent.spacing
+            contentWidth: width
             contentHeight: roomList.implicitHeight
             clip: true
+            flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            WheelScroll { flickable: listFlick }
 
             // Results and Explore replace the list: start them at the top.
             Connections {
@@ -368,10 +371,13 @@ Item {
           visible: root.showSettings
           // A slider drag must not turn into a flick.
           interactive: !settingsView.dragging
+          contentWidth: width
           contentHeight: settingsColumn.implicitHeight
           clip: true
+          flickableDirection: Flickable.VerticalFlick
           boundsBehavior: Flickable.StopAtBounds
           ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+          WheelScroll { flickable: settingsFlick }
 
           Column {
             id: settingsColumn

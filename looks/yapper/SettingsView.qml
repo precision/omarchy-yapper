@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
 import "../../shared"
 import "../../shared/Palettes.js" as Palettes
 import "../../shared/Format.js" as Format
@@ -194,10 +195,13 @@ Item {
     anchors.right: parent.right
     anchors.top: parent.top
     anchors.bottom: parent.bottom
+    contentWidth: width
     contentHeight: page.implicitHeight + ui.px(64)
     clip: true
+    flickableDirection: Flickable.VerticalFlick
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    WheelScroll { flickable: content }
 
     Column {
       id: page

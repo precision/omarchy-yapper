@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.Ui
 import "../../shared"
 import "../../shared/Palettes.js" as Palettes
 
@@ -46,10 +47,14 @@ Item {
   }
 
   Flickable {
+    id: gateFlick
     anchors.fill: parent
+    contentWidth: width
     contentHeight: column.implicitHeight + ui.px(60)
     clip: true
+    flickableDirection: Flickable.VerticalFlick
     boundsBehavior: Flickable.StopAtBounds
+    WheelScroll { flickable: gateFlick }
     Column {
       id: column
       anchors.horizontalCenter: parent.horizontalCenter

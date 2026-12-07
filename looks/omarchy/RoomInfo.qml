@@ -438,8 +438,10 @@ Item {
       clip: true
       spacing: Style.space(2)
       model: root.members
+      flickableDirection: Flickable.VerticalFlick
       boundsBehavior: Flickable.StopAtBounds
       ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+      WheelScroll { flickable: list }
       delegate: Item {
         id: row
         required property var modelData

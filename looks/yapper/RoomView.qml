@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import qs.Commons
 import "../../shared"
 import "../../shared/Palettes.js" as Palettes
 import "../../shared/Format.js" as Format
@@ -121,8 +122,50 @@ Item {
     spacing: 0
     model: session.model
     cacheBuffer: 2000
+    flickableDirection: Flickable.VerticalFlick
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    WheelHandler {
+      property real lastMs: 0
+      property real velY: 0
+      acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+      target: null
+      onWheel: function(event) {
+        var isTouchpad = event.device.type === PointerDevice.TouchPad || event.pixelDelta.y !== 0 || event.phase !== Qt.NoScrollPhase
+        var now = Date.now()
+        if (isTouchpad && event.phase === Qt.ScrollBegin) {
+          msgList.cancelFlick()
+          velY = 0
+        }
+        if (isTouchpad && event.phase === Qt.ScrollEnd) {
+          if (now - lastMs < 100 && Math.abs(velY) > 150) {
+            var cap = msgList.maximumFlickVelocity
+            var v = Math.max(-cap, Math.min(cap, velY))
+            if (v > 0) { session.stickToEnd = false; settle.stop() }
+            msgList.flick(0, v)
+          }
+          velY = 0
+          event.accepted = true
+          return
+        }
+        var delta = isTouchpad
+          ? (event.angleDelta.y !== 0 ? event.angleDelta.y * 0.5 : event.pixelDelta.y * Style.touchpadScrollFactor)
+          : (event.angleDelta.y / 120 * Style.spacing.popupRowHeight * 3)
+        if (delta === 0) { event.accepted = false; return }
+        if (isTouchpad) {
+          var dt = Math.max(4, now - lastMs)
+          var vNow = (delta / dt) * 1000
+          velY = (dt > 120 || event.phase === Qt.ScrollBegin) ? vNow : (velY * 0.4 + vNow * 0.6)
+          lastMs = now
+        } else {
+          velY = 0
+        }
+        msgList.cancelFlick()
+        if (delta > 0) { session.stickToEnd = false; settle.stop() }
+        Util.clampContentY(msgList, msgList.contentY - delta)
+        event.accepted = true
+      }
+    }
     onContentYChanged: if (contentY <= originY + ui.px(40) && session.hasOlder && !session.loadingOlder && count > 0) session.loadOlder()
     onDraggingChanged: if (dragging) session.stickToEnd = false
     onFlickingChanged: if (flicking && !atYEnd) session.stickToEnd = false

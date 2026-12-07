@@ -1,4 +1,5 @@
 import QtQuick
+import qs.Ui
 import "../../shared"
 import "../../shared/Palettes.js" as Palettes
 
@@ -85,13 +86,17 @@ Item {
       IconButton { id: closeButton; anchors.right: parent.right; anchors.rightMargin: ui.px(16); anchors.top: parent.top; anchors.topMargin: ui.px(19); c: root.c; tips: root.tips; icon: "x"; size: ui.px(30); iconSize: ui.px(16); radius: ui.px(8); tooltip: "Close (Esc)"; onClicked: root.close() }
     }
     Flickable {
+      id: modalFlick
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: header.bottom
       anchors.bottom: parent.bottom
+      contentWidth: width
       contentHeight: contentColumn.implicitHeight + ui.px(38)
       clip: true
+      flickableDirection: Flickable.VerticalFlick
       boundsBehavior: Flickable.StopAtBounds
+      WheelScroll { flickable: modalFlick }
       Column {
         id: contentColumn
         x: ui.px(20)

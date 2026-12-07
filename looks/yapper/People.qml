@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import qs.Ui
 import "../../shared"
 import "../../shared/Palettes.js" as Palettes
 
@@ -105,16 +106,20 @@ Item {
   }
 
   Flickable {
+    id: peopleFlick
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: header.bottom
     anchors.bottom: parent.bottom
     anchors.margins: ui.px(16)
     anchors.topMargin: ui.px(16)
+    contentWidth: width
     contentHeight: grid.implicitHeight + ui.px(16)
     clip: true
+    flickableDirection: Flickable.VerticalFlick
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    WheelScroll { flickable: peopleFlick }
     Grid {
       id: grid
       width: parent.width

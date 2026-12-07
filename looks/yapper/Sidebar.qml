@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import qs.Ui
 import "../../shared"
 import "../../shared/Palettes.js" as Palettes
 import "../../shared/Format.js" as Format
@@ -341,10 +342,13 @@ Item {
     anchors.bottom: footer.visible ? footer.top : parent.bottom
     anchors.leftMargin: ui.px(8)
     anchors.rightMargin: ui.px(8)
+    contentWidth: width
     contentHeight: listColumn.implicitHeight
     clip: true
+    flickableDirection: Flickable.VerticalFlick
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    WheelScroll { flickable: listFlick }
 
     Column {
       id: listColumn

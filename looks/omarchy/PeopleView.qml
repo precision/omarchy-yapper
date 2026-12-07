@@ -108,7 +108,9 @@ Rectangle {
       clip: true
       spacing: Style.space(8)
       model: root.people
+      flickableDirection: Flickable.VerticalFlick
       boundsBehavior: Flickable.StopAtBounds
+      WheelScroll { flickable: list }
       delegate: Rectangle {
         id: card
         required property var modelData
