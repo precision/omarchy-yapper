@@ -64,11 +64,26 @@ Item {
 
   function snapToEnd() {
     msgList.cancelFlick()
+    if (msgList.count > 0) msgList.positionViewAtIndex(0, ListView.Beginning)
     msgList.positionViewAtEnd()
     session.maybeMarkRead()
+    snapSettle.restart()
+  }
+  // One-shot follow-up after index 0..N delegates finish wrapping text/loading layout.
+  Timer {
+    id: snapSettle
+    interval: 100
+    repeat: false
+    onTriggered: {
+      if (!session.stickToEnd || msgList.dragging || msgList.flicking) return
+      if (msgList.count > 0) msgList.positionViewAtIndex(0, ListView.Beginning)
+      msgList.positionViewAtEnd()
+      session.maybeMarkRead()
+    }
   }
   function scrollPage(direction) {
     msgList.cancelFlick()
+    snapSettle.stop()
     if (direction < 0) session.stickToEnd = false
     var step = Math.max(Style.space(80), msgList.height * 0.85)
     Util.clampContentY(msgList, msgList.contentY + direction * step)
@@ -80,8 +95,9 @@ Item {
     var canJump = !inComposer || ctrl || composer.text === ""
     if (canJump && event.key === Qt.Key_Home) {
       msgList.cancelFlick()
+      snapSettle.stop()
       session.stickToEnd = false
-      msgList.positionViewAtBeginning()
+      if (msgList.count > 0) msgList.positionViewAtIndex(msgList.count - 1, ListView.End)
       return true
     }
     if (canJump && event.key === Qt.Key_End) {
@@ -146,7 +162,7 @@ Item {
       ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
       KineticWheel {
         flickable: msgList
-        onScrolledUp: session.stickToEnd = false
+        onScrolledUp: { session.stickToEnd = false; snapSettle.stop() }
       }
       // Reaching the top loads the page before it.
       onContentYChanged: if (!session.populating && !session.stickToEnd && contentY <= originY + Style.space(40) && session.hasOlder && !session.loadingOlder && count > 0) session.loadOlder()
