@@ -107,8 +107,7 @@ Item {
     onRunningChanged: if (running) ticks = 0
     onTriggered: {
       if (!session.stickToEnd || msgList.dragging || msgList.flicking) { stop(); return }
-      if (msgList.count > 0) msgList.positionViewAtIndex(msgList.count - 1, ListView.End)
-      msgList.positionViewAtEnd()
+      if (!msgList.atYEnd) msgList.positionViewAtEnd()
       session.maybeMarkRead()
       if (++ticks >= 12) stop()
     }
@@ -159,6 +158,7 @@ Item {
       // Where the list stood before older rows were inserted above it.
       property real keptHeight: 0
       property real keptY: 0
+      property real _lastContentHeight: 0
       height: root.fillHeight ? column.height - below : root.timelineHeight
       clip: true
       spacing: 0
@@ -180,7 +180,11 @@ Item {
       // The composer growing shrinks the list, and lazy delegates/images/previews
       // grow contentHeight after initial load; keep the end in view while anchored.
       onHeightChanged: if (session.stickToEnd) Qt.callLater(root.snapToEnd)
-      onContentHeightChanged: if (session.stickToEnd && !dragging && !flicking && count > 0) Qt.callLater(msgList.positionViewAtEnd)
+      onContentHeightChanged: {
+        var grew = contentHeight > _lastContentHeight + 2
+        _lastContentHeight = contentHeight
+        if (grew && session.stickToEnd && !dragging && !flicking && !atYEnd && count > 0) Qt.callLater(msgList.positionViewAtEnd)
+      }
 
       header: Item {
         width: msgList.width
