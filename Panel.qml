@@ -1,10 +1,9 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "shared"
-import "shared/Palettes.js" as Palettes
 
 // Yapper in the bar: the glyph with the unread count, and the popup under
 // it. The popup's body comes from the chosen look (`looks/<look>/PopupContent.qml`);
@@ -16,6 +15,9 @@ Panel {
   moduleName: "marcho78.yapper"
   ipcTarget: "marcho78.yapper"
   manageIpc: false
+  property string fixedEdge: "center"
+  readonly property bool vertical: bar ? bar.vertical : false
+  readonly property int barSize: bar ? bar.barSize : Style.bar.sizeHorizontal
 
   readonly property var service: (bar && bar.shell && typeof bar.shell.serviceFor === "function")
     ? bar.shell.serviceFor("marcho78.yapper") : null
@@ -28,6 +30,15 @@ Panel {
   }
   readonly property string stateText: service ? service.stateText : "Starting…"
   readonly property string glyph: "󰭹"
+  readonly property string unreadLabel: root.unreadTotal > 99 ? "99+" : (root.unreadTotal > 0 ? String(root.unreadTotal) : "")
+  readonly property string horizontalStatusLabel: {
+    var parts = []
+    if (root.unreadLabel !== "") parts.push(root.unreadLabel)
+    if (root.service && root.service.updateAvailable) parts.push("󰚰")
+    if (root.service && root.service.needsVerification) parts.push("󰀦")
+    return parts.join(" ")
+  }
+  readonly property real openPanelIndicatorWidth: root.look !== "yapper" && !root.vertical && root.horizontalStatusLabel !== "" ? button.paintedContentWidth : 0
   readonly property string look: service ? service.look : "omarchy"
   // Set when the chosen look failed to load: the Omarchy look stands in.
   property string fallbackLook: ""
@@ -36,8 +47,8 @@ Panel {
   onBarChanged: if (bar && content.status === Loader.Null) content.load()
   readonly property var body: content.item
 
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  implicitWidth: root.vertical ? root.barSize : button.implicitWidth
+  implicitHeight: root.vertical ? button.implicitHeight : root.barSize
 
   function openRoom(r) { if (root.body) root.body.openRoom(r) }
 
@@ -139,13 +150,27 @@ Panel {
     bar: root.bar
     // The Omarchy look uses the bar's glyph font; the Yapper look draws
     // its own icon with a badge.
-    text: root.look === "yapper" ? "" : (root.unreadTotal > 0 ? root.glyph + " " + root.unreadTotal : root.glyph) + (root.service && root.service.updateAvailable ? " 󰚰" : "") + (root.service && root.service.needsVerification ? " 󰀦" : "")
+    text: root.look === "yapper" ? "" : root.glyph
+    labelText: root.look === "yapper" || root.vertical ? "" : root.horizontalStatusLabel
     iconComponent: root.look === "yapper" ? yapperGlyph : null
+    active: root.look !== "yapper" && (root.mentionTotal > 0 || (root.service ? root.service.needsVerification : false))
     dimmed: !root.loggedIn
     tooltipText: "Yapper: " + root.stateText + (root.unreadTotal > 0 ? " · " + root.unreadTotal + " unread" : "") + (root.service && root.service.updateAvailable ? " · update available" : "") + (root.service && root.service.needsVerification ? " · device not verified" : "")
     onPressed: function(b) {
       if (b === Qt.MiddleButton) { if (root.service) root.service.openWindow() }
       else root.toggle()
+    }
+
+    Rectangle {
+      visible: root.vertical && root.look !== "yapper" && (root.unreadTotal > 0 || (root.service ? root.service.updateAvailable : false))
+      anchors.top: parent.top
+      anchors.right: parent.right
+      anchors.topMargin: Style.space(3)
+      anchors.rightMargin: Style.space(3)
+      width: Style.space(5)
+      height: Style.space(5)
+      radius: width / 2
+      color: root.mentionTotal > 0 ? (root.bar ? root.bar.urgent : Commons.Color.urgent) : Commons.Color.accent
     }
   }
 
@@ -160,9 +185,9 @@ Panel {
         weight: "fill"
         size: Math.round(parent.height * 0.82)
         color: !root.loggedIn ? (root.bar ? root.bar.barForeground : "#888888")
-          : parent.mention ? parent.c.bad
-          : root.unreadTotal > 0 ? parent.c.accent
-          : root.service && root.service.needsVerification ? parent.c.warn
+          : parent.mention ? (parent.c ? parent.c.bad : Commons.Color.urgent)
+          : root.unreadTotal > 0 ? (parent.c ? parent.c.accent : Commons.Color.accent)
+          : root.service && root.service.needsVerification ? (parent.c ? parent.c.warn : Commons.Color.urgent)
           : (root.bar ? root.bar.barForeground : "#888888")
       }
       // Unread count, red when a mention is waiting
@@ -175,10 +200,11 @@ Panel {
         width: Math.max(height, badgeText.implicitWidth + 6)
         height: Math.round(parent.height * 0.62)
         radius: height / 2
-        color: parent.mention ? parent.c.bad : parent.c.accent
+        color: parent.mention ? (parent.c ? parent.c.bad : Commons.Color.urgent) : (parent.c ? parent.c.accent : Commons.Color.accent)
         Text {
           id: badgeText
           anchors.centerIn: parent
+          textFormat: Text.PlainText
           text: root.unreadTotal > 99 ? "99+" : String(root.unreadTotal)
           color: parent.parent.c ? parent.parent.c.bg2 : "#000000"
           font.family: root.bar ? root.bar.fontFamily : Style.font.family
