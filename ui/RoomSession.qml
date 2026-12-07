@@ -38,11 +38,8 @@ Item {
   signal closeRequested()
   // Scroll the list to its end (a settle pass follows in the view).
   signal anchorEnd()
-  // Bring row `index` into view: mode 0 at the top, 1 centred.
+  // Bring row `index` into view.
   signal reveal(int index, int mode)
-  // Older rows are about to be inserted above / were inserted.
-  signal prependStarted()
-  signal prependFinished(int count)
   signal focusComposerRequested()
   signal focusRecordingRequested()
 
@@ -134,18 +131,25 @@ Item {
       var list = res.result.messages
       session.nextToken = res.result.next || ""
       if (list.length === 0) { session.populating = false; return }
+      var entries = []
+      var prev = null
       var dividerAt = -1
       for (var i = 0; i < list.length; i++) {
-        session.append(list[i])
+        var meta = session.metaFor(prev, list[i])
+        var entry = session.entryFor(list[i], meta)
         // First message after our marker, from someone else, starts the unread run.
-        if (dividerAt === -1 && marker !== "" && i > 0 && list[i - 1].event_id === marker && list[i].sender !== session.service.userId) dividerAt = i
+        if (dividerAt === -1 && marker !== "" && i > 0 && list[i - 1].event_id === marker && list[i].sender !== session.service.userId) {
+          dividerAt = i
+          entry.newDivider = true
+          entry.header = true
+        }
+        entries.push(entry)
+        prev = { ts: Number(list[i].ts) || 0, sender: list[i].sender, msgtype: list[i].msgtype }
       }
+      // BottomToTop model: index 0 is newest (bottom), count-1 is oldest (top).
+      for (var j = entries.length - 1; j >= 0; j--) msgModel.append(entries[j])
       session.lastEventId = list[list.length - 1].event_id
       session.readUpTo = marker
-      if (dividerAt > 0) {
-        msgModel.setProperty(dividerAt, "newDivider", true)
-        msgModel.setProperty(dividerAt, "header", true)
-      }
       if (session.pendingJump !== "") {
         var target = session.pendingJump
         session.pendingJump = ""
@@ -269,31 +273,32 @@ Item {
     }
   }
 
-  // Older messages go in at the top; the view keeps its place by growing
-  // contentY by exactly what was added above it (prependStarted/Finished).
+  // Older messages go at the end of the BottomToTop model (the visual top),
+  // so ListView keeps the viewport anchored without shifting contentY.
   function prepend(list) {
     if (list.length === 0) return
     session.stickToEnd = false
-    session.prependStarted()
+    var entries = []
     var prev = null
     for (var i = 0; i < list.length; i++) {
       var meta = session.metaFor(prev, list[i])
-      msgModel.insert(i, session.entryFor(list[i], meta))
+      entries.push(session.entryFor(list[i], meta))
       prev = { ts: Number(list[i].ts) || 0, sender: list[i].sender, msgtype: list[i].msgtype }
     }
-    // The item that used to be first is now preceded by real history.
-    if (msgModel.count > list.length) {
-      var first = msgModel.get(list.length)
-      var m2 = session.metaFor(prev, { ts: first.ts, sender: first.sender, msgtype: first.msgtype })
-      msgModel.setProperty(list.length, "header", m2.header)
-      msgModel.setProperty(list.length, "dayLabel", m2.dayLabel)
+    // The item that used to be oldest is now preceded by real history.
+    if (msgModel.count > 0) {
+      var oldIdx = msgModel.count - 1
+      var oldest = msgModel.get(oldIdx)
+      var m2 = session.metaFor(prev, { ts: oldest.ts, sender: oldest.sender, msgtype: oldest.msgtype })
+      msgModel.setProperty(oldIdx, "header", m2.header)
+      msgModel.setProperty(oldIdx, "dayLabel", m2.dayLabel)
     }
-    session.prependFinished(list.length)
+    for (var j = entries.length - 1; j >= 0; j--) msgModel.append(entries[j])
   }
 
   function append(m) {
-    var prev = msgModel.count > 0 ? msgModel.get(msgModel.count - 1) : null
-    msgModel.append(session.entryFor(m, session.metaFor(prev, m)))
+    var prev = msgModel.count > 0 ? msgModel.get(0) : null
+    msgModel.insert(0, session.entryFor(m, session.metaFor(prev, m)))
   }
 
   // A reply arrived in a thread whose root is on screen: bump its summary.
@@ -520,7 +525,7 @@ Item {
   function cancelCompose() { if (session.editing && session.composer) session.composer.text = ""; session.replyTo = null; session.editing = null }
   // Up in an empty composer edits your last message, like Slack/Element.
   function editLastOwn() {
-    for (var i = msgModel.count - 1; i >= 0; i--) {
+    for (var i = 0; i < msgModel.count; i++) {
       var it = msgModel.get(i)
       if (it.mine && it.attachmentJson === "") { session.startEdit({ event_id: it.eventId, body: it.body }); return true }
     }

@@ -57,25 +57,19 @@ Item {
     onRoomLeft: root.roomLeft()
     onCloseRequested: root.closeRequested()
     onAnchorEnd: root.snapToEnd()
-    onReveal: function(index, mode) { msgList.positionViewAtIndex(index, mode === 0 ? ListView.Beginning : ListView.Center) }
-    onPrependStarted: { msgList.keptHeight = msgList.contentHeight; msgList.keptY = msgList.contentY }
-    onPrependFinished: Qt.callLater(function() { msgList.contentY = msgList.keptY + (msgList.contentHeight - msgList.keptHeight) })
+    onReveal: function(index, mode) { msgList.positionViewAtIndex(index, ListView.Center) }
     onFocusComposerRequested: composer.forceActiveFocus()
     onFocusRecordingRequested: recordStrip.forceActiveFocus()
   }
 
-  // Delegates load lazily (images, wrapped text), so a single
-  // positionViewAtEnd lands short. Re-anchor a few times while rows
-  // settle, and stop the moment the user scrolls away.
   function snapToEnd() {
     msgList.cancelFlick()
-    if (msgList.count > 0) msgList.positionViewAtIndex(msgList.count - 1, ListView.End)
     msgList.positionViewAtEnd()
-    settle.restart()
+    session.maybeMarkRead()
   }
   function scrollPage(direction) {
     msgList.cancelFlick()
-    if (direction < 0) { session.stickToEnd = false; settle.stop() }
+    if (direction < 0) session.stickToEnd = false
     var step = Math.max(Style.space(80), msgList.height * 0.85)
     Util.clampContentY(msgList, msgList.contentY + direction * step)
   }
@@ -87,7 +81,6 @@ Item {
     if (canJump && event.key === Qt.Key_Home) {
       msgList.cancelFlick()
       session.stickToEnd = false
-      settle.stop()
       msgList.positionViewAtBeginning()
       return true
     }
@@ -99,19 +92,6 @@ Item {
     return false
   }
   Keys.onPressed: function(event) { if (root.handleScrollKey(event, false)) event.accepted = true }
-  Timer {
-    id: settle
-    interval: 120
-    repeat: true
-    property int ticks: 0
-    onRunningChanged: if (running) ticks = 0
-    onTriggered: {
-      if (!session.stickToEnd || msgList.dragging || msgList.flicking) { stop(); return }
-      if (!msgList.atYEnd) msgList.positionViewAtEnd()
-      session.maybeMarkRead()
-      if (++ticks >= 12) stop()
-    }
-  }
 
   DropArea {
     id: drop
@@ -155,23 +135,21 @@ Item {
         for (var i = 0; i < rows.length; i++) if (rows[i].visible && rows[i].height > 0) h += rows[i].height + column.spacing
         return h
       }
-      // Where the list stood before older rows were inserted above it.
-      property real keptHeight: 0
-      property real keptY: 0
       height: root.fillHeight ? column.height - below : root.timelineHeight
       clip: true
       spacing: 0
       model: session.model
-      cacheBuffer: 2000
+      verticalLayoutDirection: ListView.BottomToTop
+      cacheBuffer: 1200
       flickableDirection: Flickable.VerticalFlick
       boundsBehavior: Flickable.StopAtBounds
       ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
       KineticWheel {
         flickable: msgList
-        onScrolledUp: { session.stickToEnd = false; settle.stop() }
+        onScrolledUp: session.stickToEnd = false
       }
       // Reaching the top loads the page before it.
-      onContentYChanged: if (!session.populating && !session.stickToEnd && !settle.running && contentY <= originY + Style.space(40) && session.hasOlder && !session.loadingOlder && count > 0) session.loadOlder()
+      onContentYChanged: if (!session.populating && !session.stickToEnd && contentY <= originY + Style.space(40) && session.hasOlder && !session.loadingOlder && count > 0) session.loadOlder()
       // A manual scroll up releases the bottom anchor.
       onDraggingChanged: if (dragging) session.stickToEnd = false
       onFlickingChanged: if (flicking && !atYEnd) session.stickToEnd = false
@@ -179,7 +157,8 @@ Item {
       // The composer growing shrinks the list; keep the end in view.
       onHeightChanged: if (session.stickToEnd) Qt.callLater(root.snapToEnd)
 
-      header: Item {
+      // In BottomToTop layout, footer sits at the visual top (above oldest row).
+      footer: Item {
         width: msgList.width
         height: session.hasOlder || session.loadingOlder ? Style.space(40) : (session.count > 0 ? Style.space(28) : 0)
         Button {
