@@ -73,6 +73,32 @@ Item {
     msgList.positionViewAtEnd()
     settle.restart()
   }
+  function scrollPage(direction) {
+    msgList.cancelFlick()
+    if (direction < 0) { session.stickToEnd = false; settle.stop() }
+    var step = Math.max(Style.space(80), msgList.height * 0.85)
+    Util.clampContentY(msgList, msgList.contentY + direction * step)
+  }
+  function handleScrollKey(event, inComposer) {
+    if (event.key === Qt.Key_PageUp) { root.scrollPage(-1); return true }
+    if (event.key === Qt.Key_PageDown) { root.scrollPage(1); return true }
+    var ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+    var canJump = !inComposer || ctrl || composer.text === ""
+    if (canJump && event.key === Qt.Key_Home) {
+      msgList.cancelFlick()
+      session.stickToEnd = false
+      settle.stop()
+      msgList.positionViewAtBeginning()
+      return true
+    }
+    if (canJump && event.key === Qt.Key_End) {
+      session.stickToEnd = true
+      root.snapToEnd()
+      return true
+    }
+    return false
+  }
+  Keys.onPressed: function(event) { if (root.handleScrollKey(event, false)) event.accepted = true }
   Timer {
     id: settle
     interval: 120
@@ -451,7 +477,7 @@ Item {
         onAccepted: session.accept()
         onTextChanged: { session.noteTyping(); session.updateEmojiHints() }
         onCursorPositionChanged: session.updateEmojiHints()
-        onKeyPressed: function(event) { if (session.handleComposerKey(event)) event.accepted = true }
+        onKeyPressed: function(event) { if (root.handleScrollKey(event, true) || session.handleComposerKey(event)) event.accepted = true }
       }
       Button {
         id: sendButton
