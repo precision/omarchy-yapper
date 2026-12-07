@@ -114,6 +114,7 @@ Item {
     session.readUpTo = ""
     session.typingUsers = []
     session.reactionIndex = ({})
+    session.receiptIndex = ({})
     session.confirmDelete = null
     msgModel.clear()
     if (!session.inThread) session.service.setViewing(session.viewId, session.roomId)
@@ -229,8 +230,16 @@ Item {
       }
     session.reactionIndex = idx
   }
+  function indexReceipts(m) {
+    var list = m.read_by || []
+    if (list.length === 0) return
+    var idx = session.receiptIndex
+    for (var i = 0; i < list.length; i++) if (list[i].id) idx[list[i].id] = m.event_id
+    session.receiptIndex = idx
+  }
   function entryFor(m, meta) {
     session.indexReactions(m)
+    session.indexReceipts(m)
     return {
       eventId: m.event_id,
       sender: m.sender,
@@ -372,6 +381,8 @@ Item {
   }
   // reaction event id -> {eventId, key, user} so a redaction can undo it
   property var reactionIndex: ({})
+  // user id -> eventId where that user's read receipt currently sits
+  property var receiptIndex: ({})
 
   Connections {
     target: session.service
@@ -393,14 +404,29 @@ Item {
     }
     function onReceiptMoved(rc) {
       if (!session.roomId || rc.room !== session.roomId) return
-      // Each user's marker lives on exactly one message: remove elsewhere, add here.
-      var ids = rc.users.map(function(u) { return u.id })
-      for (var i = 0; i < msgModel.count; i++) {
-        var it = msgModel.get(i)
-        var list = JSON.parse(it.readByJson)
-        var next = list.filter(function(u) { return ids.indexOf(u.id) === -1 })
-        if (it.eventId === rc.event_id) next = next.concat(rc.users)
-        if (next.length !== list.length || it.eventId === rc.event_id) msgModel.setProperty(i, "readByJson", JSON.stringify(next))
+      // Each user's marker lives on exactly one message: remove from prior event, add here.
+      var idx = session.receiptIndex
+      var oldEvents = ({})
+      var ids = []
+      for (var k = 0; k < rc.users.length; k++) {
+        var uid = rc.users[k].id
+        ids.push(uid)
+        if (idx[uid] && idx[uid] !== rc.event_id) oldEvents[idx[uid]] = true
+        idx[uid] = rc.event_id
+      }
+      session.receiptIndex = idx
+      for (var oldId in oldEvents) {
+        var oi = session.indexOfEvent(oldId)
+        if (oi < 0) continue
+        var oList = JSON.parse(msgModel.get(oi).readByJson)
+        var oNext = oList.filter(function(u) { return ids.indexOf(u.id) === -1 })
+        if (oNext.length !== oList.length) msgModel.setProperty(oi, "readByJson", JSON.stringify(oNext))
+      }
+      var ni = session.indexOfEvent(rc.event_id)
+      if (ni >= 0) {
+        var nList = JSON.parse(msgModel.get(ni).readByJson)
+        var nNext = nList.filter(function(u) { return ids.indexOf(u.id) === -1 }).concat(rc.users)
+        msgModel.setProperty(ni, "readByJson", JSON.stringify(nNext))
       }
     }
     function onMessageEdited(e) {

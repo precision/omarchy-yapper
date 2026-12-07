@@ -321,39 +321,21 @@ Item {
       }
 
       // Draggable divider between sidebar and conversation
-      MouseArea {
+      PaneResizer {
         id: sidebarResizer
-        z: 10
         x: sidebar.width - width / 2
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        width: Style.space(8)
-        hoverEnabled: true
-        preventStealing: true
-        cursorShape: Qt.SplitHCursor
-        property real dragStartX: 0
-        property real dragStartWidth: 0
-        onPressed: function(mouse) {
-          dragStartX = mapToItem(parent, mouse.x, 0).x
-          dragStartWidth = sidebar.width
-        }
-        onPositionChanged: function(mouse) {
-          if (!pressed || !root.service) return
-          var curX = mapToItem(parent, mouse.x, 0).x
-          var newPx = Math.max(sidebar.minSidebarWidth, Math.min(sidebar.maxSidebarWidth, dragStartWidth + (curX - dragStartX)))
+        currentWidth: sidebar.width
+        minWidth: sidebar.minSidebarWidth
+        maxWidth: sidebar.maxSidebarWidth
+        onDragged: function(newPx) {
+          if (!root.service) return
           var scale = Style.effectiveSpacingScale > 0 ? Style.effectiveSpacingScale : 1
-          var unscaled = Math.max(80, Math.min(700, Math.round(newPx / scale)))
-          root.service.previewSetting("sidebarWidth", unscaled)
+          root.service.previewSetting("sidebarWidth", Math.max(80, Math.min(700, Math.round(newPx / scale))))
         }
-        onReleased: {
-          if (root.service) root.service.set("sidebarWidth", root.service.sidebarWidth)
-        }
-        onCanceled: {
-          if (root.service) root.service.set("sidebarWidth", root.service.sidebarWidth)
-        }
-        onDoubleClicked: {
-          if (root.service) root.service.set("sidebarWidth", 300)
-        }
+        onFinished: if (root.service) root.service.set("sidebarWidth", root.service.sidebarWidth)
+        onReset: if (root.service) root.service.set("sidebarWidth", 300)
       }
 
       // Conversation
@@ -477,11 +459,6 @@ Item {
 
         // Room info: slides over the right side of the conversation
         Rectangle {
-          id: infoPane
-          visible: false
-          height: 0
-        }
-        Rectangle {
           id: infoOverlay
           visible: root.showInfo && root.inRoom && !root.showSettings
           z: 3
@@ -541,29 +518,19 @@ Item {
             opacity: threadResizer.containsMouse || threadResizer.pressed ? 0.9 : 0.4
             Behavior on opacity { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
           }
-          MouseArea {
+          PaneResizer {
             id: threadResizer
             visible: conversation.splitThreads
-            z: 10
             x: -width / 2
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            width: Style.space(8)
-            hoverEnabled: true
-            preventStealing: true
-            cursorShape: Qt.SplitHCursor
-            property real dragStartX: 0
-            property real dragStartWidth: 0
-            onPressed: function(mouse) {
-              dragStartX = mapToItem(conversation, mouse.x, 0).x
-              dragStartWidth = threadPane.width
-            }
-            onPositionChanged: function(mouse) {
-              if (!pressed) return
-              var curX = mapToItem(conversation, mouse.x, 0).x
-              threadPane.customWidth = Math.max(threadPane.minThreadWidth, Math.min(threadPane.maxThreadWidth, dragStartWidth - (curX - dragStartX)))
-            }
-            onDoubleClicked: threadPane.customWidth = 0
+            coordSpace: conversation
+            currentWidth: threadPane.width
+            minWidth: threadPane.minThreadWidth
+            maxWidth: threadPane.maxThreadWidth
+            inverted: true
+            onDragged: function(w) { threadPane.customWidth = w }
+            onReset: threadPane.customWidth = 0
           }
           Column {
             anchors.fill: parent
@@ -690,7 +657,7 @@ Item {
           RoomView {
             id: roomView
             width: parent.width
-            height: parent.height - roomHeader.height - parent.spacing * 2 - 1 - (infoPane.visible ? infoPane.height + parent.spacing : 0)
+            height: parent.height - roomHeader.height - parent.spacing * 2 - 1
             fillHeight: true
             service: root.service
             viewId: "window"
