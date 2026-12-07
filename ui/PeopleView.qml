@@ -109,7 +109,7 @@ Rectangle {
       model: root.people
       flickableDirection: Flickable.VerticalFlick
       boundsBehavior: Flickable.StopAtBounds
-      WheelScroll { flickable: list }
+      KineticWheel { flickable: list }
       delegate: Rectangle {
         id: card
         required property var modelData

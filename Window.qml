@@ -262,7 +262,7 @@ Item {
             flickableDirection: Flickable.VerticalFlick
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-            WheelScroll { flickable: listFlick }
+            KineticWheel { flickable: listFlick }
 
             // Results and Explore replace the list: start them at the top.
             Connections {
@@ -377,7 +377,7 @@ Item {
           flickableDirection: Flickable.VerticalFlick
           boundsBehavior: Flickable.StopAtBounds
           ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-          WheelScroll { flickable: settingsFlick }
+          KineticWheel { flickable: settingsFlick }
 
           Column {
             id: settingsColumn

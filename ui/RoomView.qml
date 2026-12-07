@@ -138,46 +138,9 @@ Item {
       flickableDirection: Flickable.VerticalFlick
       boundsBehavior: Flickable.StopAtBounds
       ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-      WheelHandler {
-        property real lastMs: 0
-        property real velY: 0
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        target: null
-        onWheel: function(event) {
-          var isTouchpad = event.device.type === PointerDevice.TouchPad || event.pixelDelta.y !== 0 || event.phase !== Qt.NoScrollPhase
-          var now = Date.now()
-          if (isTouchpad && event.phase === Qt.ScrollBegin) {
-            msgList.cancelFlick()
-            velY = 0
-          }
-          if (isTouchpad && event.phase === Qt.ScrollEnd) {
-            if (now - lastMs < 100 && Math.abs(velY) > 150) {
-              var cap = msgList.maximumFlickVelocity
-              var v = Math.max(-cap, Math.min(cap, velY))
-              if (v > 0) { session.stickToEnd = false; settle.stop() }
-              msgList.flick(0, v)
-            }
-            velY = 0
-            event.accepted = true
-            return
-          }
-          var delta = isTouchpad
-            ? (event.angleDelta.y !== 0 ? event.angleDelta.y * 0.5 : event.pixelDelta.y * Style.touchpadScrollFactor)
-            : (event.angleDelta.y / 120 * Style.spacing.popupRowHeight * 3)
-          if (delta === 0) { event.accepted = false; return }
-          if (isTouchpad) {
-            var dt = Math.max(4, now - lastMs)
-            var vNow = (delta / dt) * 1000
-            velY = (dt > 120 || event.phase === Qt.ScrollBegin) ? vNow : (velY * 0.4 + vNow * 0.6)
-            lastMs = now
-          } else {
-            velY = 0
-          }
-          msgList.cancelFlick()
-          if (delta > 0) { session.stickToEnd = false; settle.stop() }
-          Util.clampContentY(msgList, msgList.contentY - delta)
-          event.accepted = true
-        }
+      KineticWheel {
+        flickable: msgList
+        onScrolledUp: { session.stickToEnd = false; settle.stop() }
       }
       // Reaching the top loads the page before it.
       onContentYChanged: if (contentY <= originY + Style.space(40) && session.hasOlder && !session.loadingOlder && count > 0) session.loadOlder()

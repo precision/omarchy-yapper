@@ -102,7 +102,7 @@ Item {
       flickableDirection: Flickable.VerticalFlick
       boundsBehavior: Flickable.StopAtBounds
       ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-      WheelScroll { flickable: list }
+      KineticWheel { flickable: list }
       delegate: Item {
         id: hit
         required property var modelData
