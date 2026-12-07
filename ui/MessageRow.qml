@@ -418,7 +418,7 @@ Item {
           active: root.isImage
           visible: active
           width: parent.width
-          implicitHeight: item ? item.implicitHeight : 0
+          height: item ? item.implicitHeight : 0
           sourceComponent: ImageAttachment {
             width: parent ? parent.width : 0
             attachment: root.attachment
@@ -437,7 +437,7 @@ Item {
           active: root.isVoice
           visible: active
           width: parent.width
-          implicitHeight: item ? item.implicitHeight : 0
+          height: item ? item.implicitHeight : 0
           sourceComponent: VoiceCard {
             width: parent ? parent.width : 0
             service: root.service
@@ -459,7 +459,7 @@ Item {
           active: root.isAttachment && !root.isImage && !root.isVoice
           visible: active
           width: parent.width
-          implicitHeight: item ? item.implicitHeight : 0
+          height: item ? item.implicitHeight : 0
           sourceComponent: FileAttachment {
             width: parent ? parent.width : 0
             attachment: root.attachment
@@ -548,7 +548,7 @@ Item {
           active: root.linkPreviews && root.preview !== null && !!(root.preview.title || root.preview.description)
           visible: active
           width: parent.width
-          implicitHeight: item ? item.implicitHeight : 0
+          height: item ? item.implicitHeight : 0
           sourceComponent: LinkPreviewCard {
             width: parent ? parent.width : 0
             service: root.service
