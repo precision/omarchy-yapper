@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import "ui/Format.js" as Format
+import "service"
 
 // Yapper service: the single connection to omarchy-yapperd, the session state,
 // the room and invitation lists, and desktop notifications. Mounted when
@@ -806,139 +807,31 @@ Item {
     running: true
   }
 
-  // ---------- audio devices ----------
-  // PipeWire sources and sinks, by node name; "" means the system default.
+  // ---------- audio devices & voice recording ----------
   readonly property string voiceInput: String(setting("voiceInput", ""))
   readonly property string voiceOutput: String(setting("voiceOutput", ""))
-  property var audioInputs: []    // [{ value: node name, label: description }]
-  property var audioOutputs: []
-  function refreshAudioDevices() { if (!deviceList.running) deviceList.running = true }
-  Process {
-    id: deviceList
-    property string out: ""
-    command: ["/usr/bin/python3", "-I", root.helperPath, "audio"]
-    stdout: SplitParser { splitMarker: ""; onRead: function(d) { if (deviceList.out.length < 262144) deviceList.out += d } }
-    onStarted: out = ""
-    onExited: function(code) {
-      if (code !== 0) return
-      var r = null
-      try { r = JSON.parse(deviceList.out) } catch (e) { root.log("audio devices: " + e); return }
-      root.audioInputs = Array.isArray(r.inputs) ? r.inputs : []
-      root.audioOutputs = Array.isArray(r.outputs) ? r.outputs : []
-    }
-  }
-
-  // Record three seconds and play them back through the chosen output.
-  property string audioTest: ""     // "" | "recording" | "playing"
-  property int audioTestLeft: 0
-  function testAudio() {
-    if (root.recording || root.audioTest !== "") return
-    root.recordPath = ""
-    tempProc.after = "test"
-    tempProc.running = true
-  }
-  // A fresh private file for the recorder, then the recorder.
-  Process {
-    id: tempProc
-    property string after: ""
-    property string out: ""
-    command: ["/usr/bin/python3", "-I", root.helperPath, "tempfile", ".wav"]
-    stdout: SplitParser { splitMarker: ""; onRead: function(d) { if (tempProc.out.length < 4096) tempProc.out += d } }
-    onStarted: out = ""
-    onExited: function(code) {
-      var p = ""
-      try { p = String(JSON.parse(tempProc.out).path || "") } catch (e) { p = "" }
-      if (p === "") { root.log("no temp file for the recording"); root.audioTest = ""; root.recording = false; return }
-      root.recordPath = p
-      if (tempProc.after === "test") root.startTestRecording(); else root.startVoiceRecording()
-    }
-  }
-  function startTestRecording() {
-    var cmd = ["/usr/bin/pw-record", "--format=s16", "--rate=48000", "--channels=1"]
-    if (root.voiceInput !== "") cmd.push("--target=" + root.voiceInput)
-    cmd.push(root.recordPath)
-    testRecorder.command = cmd
-    root.audioTest = "recording"
-    root.audioTestLeft = 3
-    testRecorder.running = true
-  }
-  Process {
-    id: testRecorder
-    onStarted: testTick.start()
-    onExited: function() {
-      testTick.stop()
-      if (root.audioTest !== "recording") { root.audioTest = ""; return }
-      root.audioTest = "playing"
-      var cmd = ["/usr/bin/pw-play"]
-      if (root.voiceOutput !== "") cmd.push("--target=" + root.voiceOutput)
-      cmd.push(root.recordPath)
-      testPlayer.command = cmd
-      testPlayer.running = true
-    }
-  }
-  Process {
-    id: testPlayer
-    onExited: function() { root.audioTest = ""; Quickshell.execDetached(["/usr/bin/rm", "-f", root.recordPath]) }
-  }
-  Timer {
-    id: testTick
-    interval: 1000
-    repeat: true
-    onTriggered: { root.audioTestLeft--; if (root.audioTestLeft <= 0) { testTick.stop(); testRecorder.signal(2) } }
-  }
-
-  // ---------- voice recording ----------
-  // One recorder for the whole shell: pw-record writes 16-bit mono WAV to
-  // the runtime dir, the daemon turns it into an Opus voice message.
-  property bool recording: false
-  property string recordingRoom: ""
-  property int recordSeconds: 0
-  property string recordPath: ""
-  property bool recordSend: false
-  readonly property int recordLimit: 5 * 60
+  readonly property alias audioInputs: voice.audioInputs
+  readonly property alias audioOutputs: voice.audioOutputs
+  readonly property alias audioTest: voice.audioTest
+  readonly property alias audioTestLeft: voice.audioTestLeft
+  readonly property alias recording: voice.recording
+  readonly property alias recordingRoom: voice.recordingRoom
+  readonly property alias recordSeconds: voice.recordSeconds
+  readonly property alias recordSend: voice.recordSend
   signal voiceSent(string roomId, bool ok, string error)
-  function startRecording(roomId) {
-    if (root.recording || !roomId || tempProc.running) return
-    root.recording = true
-    root.recordingRoom = roomId
-    root.recordSeconds = 0
-    root.recordSend = false
-    root.recordPath = ""
-    tempProc.after = "voice"
-    tempProc.running = true
-  }
-  function startVoiceRecording() {
-    var cmd = ["/usr/bin/pw-record", "--format=s16", "--rate=48000", "--channels=1"]
-    if (root.voiceInput !== "") cmd.push("--target=" + root.voiceInput)
-    cmd.push(root.recordPath)
-    recorder.command = cmd
-    recorder.running = true
-  }
-  // Stop; with `send`, the file goes to the daemon once pw-record has closed it.
-  function stopRecording(send) {
-    if (!root.recording) return
-    root.recordSend = send === true
-    root.recording = false
-    recorder.signal(2)
-  }
-  Process {
-    id: recorder
-    onExited: function(code, status) {
-      recordTick.stop()
-      var path = root.recordPath, room = root.recordingRoom, send = root.recordSend
-      root.recording = false
-      root.recordingRoom = ""
-      root.recordPath = ""
-      if (!send) { Quickshell.execDetached(["/usr/bin/rm", "-f", path]); return }
+  function refreshAudioDevices() { voice.refreshAudioDevices() }
+  function testAudio() { voice.testAudio() }
+  function startRecording(roomId) { voice.startRecording(roomId) }
+  function stopRecording(send) { voice.stopRecording(send) }
+  VoiceController {
+    id: voice
+    helperPath: root.helperPath
+    voiceInput: root.voiceInput
+    voiceOutput: root.voiceOutput
+    onLogged: function(msg) { root.log(msg) }
+    onVoiceReady: function(room, path) {
       root.sendVoice(room, path, function(r) { root.voiceSent(room, r.ok === true, r.ok ? "" : (r.error || "Could not send the voice message")) })
     }
-    onStarted: recordTick.start()
-  }
-  Timer {
-    id: recordTick
-    interval: 1000
-    repeat: true
-    onTriggered: { root.recordSeconds++; if (root.recordSeconds >= root.recordLimit) root.stopRecording(true) }
   }
 
   function sendFile(roomId, path, caption, cb) { root.request("send_file", { room: roomId, path: String(path), caption: caption || null }, cb) }
@@ -1035,70 +928,29 @@ Item {
   }
 
   // ---------- updates ----------
-  // Plugin: commits on the git remote we do not have. Daemon: newest v* tag
-  // on its repo vs the version the running daemon reports. Checked on
-  // startup and every six hours; nothing is installed without the user.
-
   readonly property string roomSort: String(setting("roomSort", "activity"))
   readonly property bool linkPreviews: flag("linkPreviews", true)
   readonly property bool checkUpdates: flag("checkUpdates", true)
-  property bool checking: false
-  property int pluginUpdateCount: 0
-  property var pluginUpdateLog: []        // subjects of the incoming commits
-  // The daemon version this plugin release pins; "update available" means the
-  // installed daemon is older than it.
   readonly property string daemonLatest: daemonPinVersion
-  property string lastChecked: ""
-  property string updateError: ""
   readonly property string daemonVersion: (status && status.version) ? String(status.version) : ""
-  readonly property bool daemonUpdateAvailable: daemonLatest !== "" && daemonVersion !== "" && Format.compareVersions(daemonLatest, daemonVersion) > 0
-  readonly property bool pluginUpdateAvailable: pluginUpdateCount > 0
-  readonly property bool updateAvailable: daemonUpdateAvailable || pluginUpdateAvailable
-
-  function checkForUpdates() {
-    if (root.checking) return
-    root.checking = true
-    root.updateError = ""
-    pluginCheck.running = true
-  }
-
-  Process {
-    id: pluginCheck
-    property string out: ""
-    // The helper fetches and counts; a plugin directory that already carries the remote's
-    // manifest version is not behind, whatever its git position says.
-    command: ["/usr/bin/python3", "-I", root.helperPath, "plugin-check", root.pluginDir]
-    stdout: SplitParser { splitMarker: ""; onRead: function(d) { if (pluginCheck.out.length < 16384) pluginCheck.out += d } }
-    onStarted: out = ""
-    onExited: function() {
-      var r = null
-      try { r = JSON.parse(pluginCheck.out) } catch (e) { r = null }
-      if (r && r.error) root.updateError = String(r.error)
-      root.pluginUpdateCount = r ? (Number(r.behind) || 0) : 0
-      root.pluginUpdateLog = r && Array.isArray(r.log) ? r.log.map(String) : []
-      root.lastChecked = new Date().toLocaleTimeString(Qt.locale(), "HH:mm")
-      root.checking = false
-    }
-  }
-
-  Timer {
-    interval: 6 * 60 * 60 * 1000
-    repeat: true
-    running: root.checkUpdates
-    triggeredOnStart: false
-    onTriggered: root.checkForUpdates()
-  }
-  Timer {
-    // First check shortly after the shell comes up, once the network is likely there.
-    interval: 45 * 1000
-    running: root.checkUpdates
-    onTriggered: root.checkForUpdates()
-  }
-
-  // The plugin update shows its diff in a terminal for the user to
-  // confirm, then restarts the shell.
-  function updatePlugin() {
-    Quickshell.execDetached(["/usr/bin/xdg-terminal-exec", "-e", "/usr/share/omarchy/bin/omarchy", "plugin", "update", root.pluginId])
+  readonly property alias checking: updater.checking
+  readonly property alias pluginUpdateCount: updater.pluginUpdateCount
+  readonly property alias pluginUpdateLog: updater.pluginUpdateLog
+  readonly property alias lastChecked: updater.lastChecked
+  readonly property alias updateError: updater.updateError
+  readonly property alias daemonUpdateAvailable: updater.daemonUpdateAvailable
+  readonly property alias pluginUpdateAvailable: updater.pluginUpdateAvailable
+  readonly property alias updateAvailable: updater.updateAvailable
+  function checkForUpdates() { updater.checkForUpdates() }
+  function updatePlugin() { updater.updatePlugin() }
+  UpdateChecker {
+    id: updater
+    pluginId: root.pluginId
+    helperPath: root.helperPath
+    pluginDir: root.pluginDir
+    daemonLatest: root.daemonLatest
+    daemonVersion: root.daemonVersion
+    enabled: root.checkUpdates
   }
 
   // Open the app window, optionally straight onto something: a room,
