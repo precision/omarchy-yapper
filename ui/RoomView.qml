@@ -64,8 +64,8 @@ Item {
 
   function snapToEnd() {
     msgList.cancelFlick()
-    if (msgList.count > 0) msgList.positionViewAtIndex(0, ListView.Beginning)
-    msgList.positionViewAtEnd()
+    if (msgList.count > 0) msgList.positionViewAtIndex(0, ListView.End)
+    msgList.contentY = msgList.originY + Math.max(0, msgList.contentHeight - msgList.height)
     session.maybeMarkRead()
     snapSettle.restart()
   }
@@ -76,8 +76,7 @@ Item {
     repeat: false
     onTriggered: {
       if (!session.stickToEnd || msgList.dragging || msgList.flicking) return
-      if (msgList.count > 0) msgList.positionViewAtIndex(0, ListView.Beginning)
-      msgList.positionViewAtEnd()
+      msgList.contentY = msgList.originY + Math.max(0, msgList.contentHeight - msgList.height)
       session.maybeMarkRead()
     }
   }
@@ -97,7 +96,7 @@ Item {
       msgList.cancelFlick()
       snapSettle.stop()
       session.stickToEnd = false
-      if (msgList.count > 0) msgList.positionViewAtIndex(msgList.count - 1, ListView.End)
+      msgList.contentY = msgList.originY
       return true
     }
     if (canJump && event.key === Qt.Key_End) {
