@@ -142,16 +142,15 @@ Item {
       }
       session.lastEventId = list[list.length - 1].event_id
       session.readUpTo = marker
+      if (dividerAt > 0) {
+        msgModel.setProperty(dividerAt, "newDivider", true)
+        msgModel.setProperty(dividerAt, "header", true)
+      }
       if (session.pendingJump !== "") {
         var target = session.pendingJump
         session.pendingJump = ""
         session.stickToEnd = false
         Qt.callLater(function() { session.jumpTo(target); session.populating = false })
-      } else if (dividerAt > 0) {
-        msgModel.setProperty(dividerAt, "newDivider", true)
-        msgModel.setProperty(dividerAt, "header", true)
-        session.stickToEnd = false
-        Qt.callLater(function() { session.reveal(dividerAt, 0); session.populating = false; Qt.callLater(session.maybeMarkRead) })
       } else {
         session.stickToEnd = true
         Qt.callLater(function() { session.anchorEnd(); session.populating = false })
