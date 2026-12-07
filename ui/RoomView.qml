@@ -69,6 +69,7 @@ Item {
   // settle, and stop the moment the user scrolls away.
   function snapToEnd() {
     msgList.cancelFlick()
+    if (msgList.count > 0) msgList.positionViewAtIndex(msgList.count - 1, ListView.End)
     msgList.positionViewAtEnd()
     settle.restart()
   }
@@ -80,6 +81,7 @@ Item {
     onRunningChanged: if (running) ticks = 0
     onTriggered: {
       if (!session.stickToEnd || msgList.dragging || msgList.flicking) { stop(); return }
+      if (msgList.count > 0) msgList.positionViewAtIndex(msgList.count - 1, ListView.End)
       msgList.positionViewAtEnd()
       session.maybeMarkRead()
       if (++ticks >= 12) stop()
@@ -149,8 +151,10 @@ Item {
       onDraggingChanged: if (dragging) session.stickToEnd = false
       onFlickingChanged: if (flicking && !atYEnd) session.stickToEnd = false
       onAtYEndChanged: if (atYEnd) session.stickToEnd = true
-      // The composer growing shrinks the list; keep the end in view.
+      // The composer growing shrinks the list, and lazy delegates/images/previews
+      // grow contentHeight after initial load; keep the end in view while anchored.
       onHeightChanged: if (session.stickToEnd) Qt.callLater(root.snapToEnd)
+      onContentHeightChanged: if (session.stickToEnd && !dragging && !flicking && count > 0) Qt.callLater(msgList.positionViewAtEnd)
 
       header: Item {
         width: msgList.width
