@@ -18,20 +18,11 @@
   },
   "barWidget": {
     "displayName": "Yapper",
-    "description": "Encrypted Matrix chat: rooms, unread count and a composer in a bar popup; middle-click or the open button opens the full window. Two looks: the designed Yapper look with palettes, or the Omarchy look on the shell's widgets.",
+    "description": "Encrypted Matrix chat: rooms, unread count and a composer in a bar popup; middle-click or the open button opens the full window.",
     "category": "Communication",
     "allowMultiple": false,
     "defaultSection": "right",
     "defaults": {
-      "look": "yapper",
-      "theme": "omarchy",
-      "yapperBackgroundColor": "",
-      "yapperSidebarColor": "",
-      "yapperTextColor": "",
-      "yapperAccent": "",
-      "yapperHoverColor": "",
-      "yapperSelectionColor": "",
-      "customPalettes": [],
       "homeserver": "https://matrix.org",
       "notifications": true,
       "autostartDaemon": true,
@@ -80,66 +71,6 @@
         "defaultValue": true,
         "description": "Runs 'systemctl --user start omarchy-yapperd' when it is installed but not running.",
         "section": "Daemon"
-      },
-      {
-        "key": "look",
-        "type": "enum",
-        "label": "Look",
-        "defaultValue": "yapper",
-        "options": [
-          {
-            "value": "yapper",
-            "label": "Yapper \u2014 the designed look, with palettes"
-          },
-          {
-            "value": "omarchy",
-            "label": "Omarchy \u2014 the shell's widgets, follows the desktop theme"
-          }
-        ],
-        "description": "Which set of screens draws the window and the popup.",
-        "section": "Appearance"
-      },
-      {
-        "key": "theme",
-        "type": "enum",
-        "label": "Palette (Yapper look)",
-        "defaultValue": "omarchy",
-        "options": [
-          {
-            "value": "omarchy",
-            "label": "Omarchy theme (follows the desktop)"
-          },
-          {
-            "value": "tokyonight",
-            "label": "Tokyo Night"
-          },
-          {
-            "value": "catppuccin",
-            "label": "Catppuccin"
-          },
-          {
-            "value": "gruvbox",
-            "label": "Gruvbox"
-          },
-          {
-            "value": "everforest",
-            "label": "Everforest"
-          },
-          {
-            "value": "rosepine",
-            "label": "Ros\u00e9 Pine"
-          },
-          {
-            "value": "matte",
-            "label": "Matte Black"
-          },
-          {
-            "value": "latte",
-            "label": "Catppuccin Latte (light)"
-          }
-        ],
-        "description": "Colors for the Yapper look. The color settings below belong to the Omarchy look.",
-        "section": "Appearance"
       },
       {
         "key": "backgroundColor",

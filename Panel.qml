@@ -3,12 +3,9 @@ import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "shared"
 
 // Yapper in the bar: the glyph with the unread count, and the popup under
-// it. The popup's body comes from the chosen look (`looks/<look>/PopupContent.qml`);
-// this file owns what every look shares — the bar button, the popup frame,
-// keyboard handling and the IPC surface. Session and room state live in
+// it (`looks/omarchy/PopupContent.qml`). Session and room state live in
 // Service.qml, shared with the app window.
 Panel {
   id: root
@@ -38,12 +35,7 @@ Panel {
     if (root.service && root.service.needsVerification) parts.push("󰀦")
     return parts.join(" ")
   }
-  readonly property real openPanelIndicatorWidth: root.look !== "yapper" && !root.vertical && root.horizontalStatusLabel !== "" ? button.paintedContentWidth : 0
-  readonly property string look: service ? service.look : "omarchy"
-  // Set when the chosen look failed to load: the Omarchy look stands in.
-  property string fallbackLook: ""
-  onLookChanged: { if (fallbackLook !== "") fallbackLook = ""; else content.load() }
-  onFallbackLookChanged: content.load()
+  readonly property real openPanelIndicatorWidth: !root.vertical && root.horizontalStatusLabel !== "" ? button.paintedContentWidth : 0
   onBarChanged: if (bar && content.status === Loader.Null) content.load()
   readonly property var body: content.item
 
@@ -97,31 +89,6 @@ Panel {
       root.openRoom(r)
       return r.name
     }
-    // Switch the look or the palette from the shell:
-    //   omarchy-shell marcho78.yapper setLook yapper
-    //   omarchy-shell marcho78.yapper setTheme latte
-    function setLook(name: string): string {
-      if (!root.service) return "no service"
-      if (name !== "yapper" && name !== "omarchy") return "unknown look: " + name
-      root.service.set("look", name)
-      return name
-    }
-    function setTheme(name: string): string {
-      if (!root.service) return "no service"
-      if (root.service.paletteKeys.indexOf(name) < 0) return "unknown palette: " + name + " (one of " + root.service.paletteKeys.join(", ") + ")"
-      root.service.set("theme", name)
-      return name
-    }
-    // Keep the colors on screen as a palette: omarchy-shell marcho78.yapper savePalette "Night shift"
-    function savePalette(name: string): string {
-      if (!root.service) return "no service"
-      var id = root.service.savePalette(name)
-      return id ? "custom:" + id : "a name is needed"
-    }
-    function deletePalette(id: string): string {
-      if (!root.service) return "no service"
-      return root.service.deletePalette(String(id).replace(/^custom:/, "")) ? "deleted" : "unknown palette: " + id
-    }
     function app(): void { if (root.service) root.service.openWindow() }
     // Open the window onto something: omarchy-shell marcho78.yapper show '{"settings":"daemon"}'
     function show(payload: string): string {
@@ -148,12 +115,9 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    // The Omarchy look uses the bar's glyph font; the Yapper look draws
-    // its own icon with a badge.
-    text: root.look === "yapper" ? "" : root.glyph
-    labelText: root.look === "yapper" || root.vertical ? "" : root.horizontalStatusLabel
-    iconComponent: root.look === "yapper" ? yapperGlyph : null
-    active: root.look !== "yapper" && (root.mentionTotal > 0 || (root.service ? root.service.needsVerification : false))
+    text: root.glyph
+    labelText: root.vertical ? "" : root.horizontalStatusLabel
+    active: root.mentionTotal > 0 || (root.service ? root.service.needsVerification : false)
     dimmed: !root.loggedIn
     tooltipText: "Yapper: " + root.stateText + (root.unreadTotal > 0 ? " · " + root.unreadTotal + " unread" : "") + (root.service && root.service.updateAvailable ? " · update available" : "") + (root.service && root.service.needsVerification ? " · device not verified" : "")
     onPressed: function(b) {
@@ -162,7 +126,7 @@ Panel {
     }
 
     Rectangle {
-      visible: root.vertical && root.look !== "yapper" && (root.unreadTotal > 0 || (root.service ? root.service.updateAvailable : false))
+      visible: root.vertical && (root.unreadTotal > 0 || (root.service ? root.service.updateAvailable : false))
       anchors.top: parent.top
       anchors.right: parent.right
       anchors.topMargin: Style.space(3)
@@ -171,59 +135,6 @@ Panel {
       height: Style.space(5)
       radius: width / 2
       color: root.mentionTotal > 0 ? (root.bar ? root.bar.urgent : Commons.Color.urgent) : Commons.Color.accent
-    }
-  }
-
-  Component {
-    id: yapperGlyph
-    Item {
-      readonly property var c: root.service && root.service.colors ? root.service.colors : null
-      readonly property bool mention: root.mentionTotal > 0
-      Icon {
-        anchors.centerIn: parent
-        name: "chat-teardrop-text"
-        weight: "fill"
-        size: Math.round(parent.height * 0.82)
-        color: !root.loggedIn ? (root.bar ? root.bar.barForeground : "#888888")
-          : parent.mention ? (parent.c ? parent.c.bad : Commons.Color.urgent)
-          : root.unreadTotal > 0 ? (parent.c ? parent.c.accent : Commons.Color.accent)
-          : root.service && root.service.needsVerification ? (parent.c ? parent.c.warn : Commons.Color.urgent)
-          : (root.bar ? root.bar.barForeground : "#888888")
-      }
-      // Unread count, red when a mention is waiting
-      Rectangle {
-        visible: root.unreadTotal > 0
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.rightMargin: -Math.round(parent.width * 0.32)
-        anchors.topMargin: -Math.round(parent.height * 0.22)
-        width: Math.max(height, badgeText.implicitWidth + 6)
-        height: Math.round(parent.height * 0.62)
-        radius: height / 2
-        color: parent.mention ? (parent.c ? parent.c.bad : Commons.Color.urgent) : (parent.c ? parent.c.accent : Commons.Color.accent)
-        Text {
-          id: badgeText
-          anchors.centerIn: parent
-          textFormat: Text.PlainText
-          text: root.unreadTotal > 99 ? "99+" : String(root.unreadTotal)
-          color: parent.parent.c ? parent.parent.c.bg2 : "#000000"
-          font.family: root.bar ? root.bar.fontFamily : Style.font.family
-          font.pixelSize: Math.round(parent.parent.height * 0.42)
-          font.bold: true
-        }
-      }
-      // An update is waiting
-      Icon {
-        visible: root.service && root.service.updateAvailable
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.rightMargin: -Math.round(parent.width * 0.3)
-        anchors.bottomMargin: -Math.round(parent.height * 0.12)
-        name: "arrow-circle-up"
-        weight: "fill"
-        size: Math.round(parent.height * 0.5)
-        color: parent.c ? parent.c.warn : "#e0af68"
-      }
     }
   }
 
@@ -246,8 +157,6 @@ Panel {
       onCloseRequested: { if (!content.item || !content.item.handleClose()) root.close() }
       onTabRequested: function(direction) { root.switchPanel(direction) }
 
-      // The look's body, created with its bindings already set. Swapping
-      // looks recreates it; the service keeps the state.
       Loader {
         id: content
         width: parent.width
@@ -255,8 +164,7 @@ Panel {
           // The host hands `bar` over after creating the panel; the body
           // reads it from its first frame, so wait for it.
           if (!root.bar) return
-          var look = root.fallbackLook !== "" ? root.fallbackLook : root.look
-          setSource("looks/" + look + "/PopupContent.qml", {
+          setSource("looks/omarchy/PopupContent.qml", {
             service: Qt.binding(function() { return root.service }),
             bar: Qt.binding(function() { return root.bar }),
             opened: Qt.binding(function() { return root.opened })
@@ -264,12 +172,7 @@ Panel {
         }
         Component.onCompleted: load()
         onLoaded: item.closeRequested.connect(function() { root.close() })
-        onStatusChanged: {
-          if (status !== Loader.Error) return
-          console.log("[yapper] popup body failed to load: " + source)
-          // Deferred: the status changes while the source is being set.
-          if (root.fallbackLook === "" && root.look !== "omarchy") Qt.callLater(function() { root.fallbackLook = "omarchy" })
-        }
+        onStatusChanged: if (status === Loader.Error) console.log("[yapper] popup body failed to load: " + source)
       }
     }
   }
