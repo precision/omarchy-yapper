@@ -755,7 +755,6 @@ Item {
 
   // ---------- the Omarchy community ----------
   readonly property string communityAlias: String(setting("communitySpace", "#omarchy-community:matrix.org"))
-  readonly property bool communityPrompt: flag("communityPrompt", true)
   readonly property string dmPolicy: String(setting("dmPolicy", "anyone"))
   property var community: null          // last community_status result
   readonly property bool communityJoined: community !== null && community.joined === true
@@ -770,7 +769,7 @@ Item {
   }
   function communityJoin(cb) {
     root.request("community_join", { alias: root.communityAlias }, function(r) {
-      if (r.ok) { root.community = r.result; root.refreshRooms(); root.set("communityPrompt", false) }
+      if (r.ok) { root.community = r.result; root.refreshRooms() }
       if (cb) cb(r)
     })
   }

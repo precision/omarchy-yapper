@@ -43,7 +43,6 @@
       "voiceInput": "",
       "voiceOutput": "",
       "communitySpace": "#omarchy-community:matrix.org",
-      "communityPrompt": true,
       "dmPolicy": "anyone",
       "sidebarWidth": 300
     },

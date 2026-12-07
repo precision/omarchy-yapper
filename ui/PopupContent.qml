@@ -175,14 +175,6 @@ Column {
     fontFamily: root.bar.fontFamily
   }
 
-  CommunityCard {
-    width: parent.width
-    service: root.service
-    fg: root.bar.foreground
-    fontFamily: root.bar.fontFamily
-    visible: service && service.loggedIn && !root.inRoom && !root.showSettings && !root.showPeople && service.communityPrompt && community && community.exists && !community.joined
-  }
-
   RoomList {
     id: roomList
     width: parent.width
