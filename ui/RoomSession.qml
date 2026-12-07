@@ -62,6 +62,7 @@ Item {
   // empty once history is exhausted.
   property string nextToken: ""
   property bool loadingOlder: false
+  property bool populating: false
   readonly property bool hasOlder: nextToken !== ""
 
   // ---------- read state ----------
@@ -109,6 +110,8 @@ Item {
     session.jumpTarget = ""
     session.nextToken = ""
     session.loadingOlder = false
+    session.populating = true
+    session.stickToEnd = false
     session.pendingNew = 0
     session.lastEventId = ""
     session.readUpTo = ""
@@ -127,10 +130,10 @@ Item {
       : function(cb) { session.service.timeline(id, 60, "", cb) }
     load(function(res) {
       if (session.roomId !== id || session.threadRoot !== thread) return
-      if (!res.ok) { session.errorText = res.error || "Could not load messages"; return }
+      if (!res.ok) { session.populating = false; session.errorText = res.error || "Could not load messages"; return }
       var list = res.result.messages
       session.nextToken = res.result.next || ""
-      if (list.length === 0) return
+      if (list.length === 0) { session.populating = false; return }
       var dividerAt = -1
       for (var i = 0; i < list.length; i++) {
         session.append(list[i])
@@ -143,15 +146,15 @@ Item {
         var target = session.pendingJump
         session.pendingJump = ""
         session.stickToEnd = false
-        Qt.callLater(function() { session.jumpTo(target) })
+        Qt.callLater(function() { session.jumpTo(target); session.populating = false })
       } else if (dividerAt > 0) {
         msgModel.setProperty(dividerAt, "newDivider", true)
         msgModel.setProperty(dividerAt, "header", true)
         session.stickToEnd = false
-        Qt.callLater(function() { session.reveal(dividerAt, 0); Qt.callLater(session.maybeMarkRead) })
+        Qt.callLater(function() { session.reveal(dividerAt, 0); session.populating = false; Qt.callLater(session.maybeMarkRead) })
       } else {
         session.stickToEnd = true
-        Qt.callLater(session.anchorEnd)
+        Qt.callLater(function() { session.anchorEnd(); session.populating = false })
       }
       Qt.callLater(session.focusComposerRequested)
     })

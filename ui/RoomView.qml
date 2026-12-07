@@ -68,6 +68,7 @@ Item {
   // positionViewAtEnd lands short. Re-anchor a few times while rows
   // settle, and stop the moment the user scrolls away.
   function snapToEnd() {
+    msgList.cancelFlick()
     msgList.positionViewAtEnd()
     settle.restart()
   }
@@ -143,7 +144,7 @@ Item {
         onScrolledUp: { session.stickToEnd = false; settle.stop() }
       }
       // Reaching the top loads the page before it.
-      onContentYChanged: if (contentY <= originY + Style.space(40) && session.hasOlder && !session.loadingOlder && count > 0) session.loadOlder()
+      onContentYChanged: if (!session.populating && !session.stickToEnd && !settle.running && contentY <= originY + Style.space(40) && session.hasOlder && !session.loadingOlder && count > 0) session.loadOlder()
       // A manual scroll up releases the bottom anchor.
       onDraggingChanged: if (dragging) session.stickToEnd = false
       onFlickingChanged: if (flicking && !atYEnd) session.stickToEnd = false
