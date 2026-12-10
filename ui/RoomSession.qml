@@ -116,10 +116,13 @@ Item {
     session.reactionIndex = ({})
     session.receiptIndex = ({})
     session.confirmDelete = null
+    session.roomMembers = []
+    session.resetNickComplete()
     msgModel.clear()
     if (!session.inThread) session.service.setViewing(session.viewId, session.roomId)
     session.restoreDraft()
     var id = session.roomId
+    session.loadMembers(id)
     var marker = session.inThread ? "" : (r.read_marker || "")
     var thread = session.threadRoot
     var load = session.inThread
@@ -208,6 +211,8 @@ Item {
     session.replyTo = null
     session.editing = null
     session.typingUsers = []
+    session.roomMembers = []
+    session.resetNickComplete()
     msgModel.clear()
     if (!session.inThread) session.service.setViewing(session.viewId, "")
     session.threadRoot = ""
@@ -491,6 +496,7 @@ Item {
   property int emojiStart: -1
   function updateEmojiHints() {
     if (!session.composer) return
+    if (!session._nickApplying) session.resetNickComplete()
     var t = session.composer.text, c = session.composer.cursorPosition
     var i = c - 1
     while (i >= 0 && /[a-z0-9_+-]/i.test(t.charAt(i))) i--
@@ -510,6 +516,137 @@ Item {
     session.composer.text = t.substring(0, start) + e + t.substring(c)
     session.composer.cursorPosition = start + e.length
     session.emojiHits = []; session.emojiStart = -1
+  }
+
+  // ---------- username tab completion ----------
+  // IRC-style completion: "alex<Tab>" -> "alexander: " at line start, or
+  // "alexander " mid-line. Repeated Tab / Shift+Tab cycles matching room members,
+  // ranking recent timeline speakers first.
+  property var roomMembers: []
+  property var nickMatches: []
+  property int nickIndex: 0
+  property int nickStart: -1
+  property int nickEnd: -1
+  property string nickSuffix: ""
+  property bool nickHadAt: false
+  property bool _nickApplying: false
+  function loadMembers(id) {
+    if (!session.service || !id || typeof session.service.members !== "function") return
+    session.service.members(id, "", 500, function(res) {
+      if (session.roomId !== id) return
+      if (res && res.ok && Array.isArray(res.result)) session.roomMembers = res.result
+    })
+  }
+  function resetNickComplete() {
+    session.nickMatches = []
+    session.nickIndex = 0
+    session.nickStart = -1
+    session.nickEnd = -1
+    session.nickSuffix = ""
+    session.nickHadAt = false
+  }
+  function nickCandidates(query) {
+    var q = String(query || "").toLowerCase()
+    if (q === "") return []
+    var selfId = session.service ? String(session.service.userId || "") : ""
+    var byId = ({})
+    var recentOrder = 0
+    // BottomToTop model: index 0 is newest, count - 1 is oldest.
+    for (var i = 0; i < msgModel.count; i++) {
+      var it = msgModel.get(i)
+      var sid = String(it.sender || "")
+      if (sid === "" || byId[sid]) continue
+      byId[sid] = { id: sid, name: String(it.senderName || ""), recent: recentOrder++ }
+    }
+    var list = session.roomMembers || []
+    for (var j = 0; j < list.length; j++) {
+      var m = list[j]
+      if (!m) continue
+      var mid = String(m.id || "")
+      if (mid === "") continue
+      var mname = String(m.name || "")
+      if (!byId[mid]) byId[mid] = { id: mid, name: mname, recent: 1e9 }
+      else if (mname !== "" && (byId[mid].name === "" || byId[mid].name === mid)) byId[mid].name = mname
+    }
+    var scored = []
+    for (var id in byId) {
+      var u = byId[id]
+      var local = id.charAt(0) === "@" ? id.substring(1).split(":")[0] : id
+      var rawName = u.name.trim()
+      var display = rawName !== "" && rawName !== id ? rawName : (local !== "" ? local : id)
+      var dLow = display.toLowerCase()
+      var lLow = local.toLowerCase()
+      var tier = dLow.indexOf(q) === 0 ? 0 : (lLow.indexOf(q) === 0 ? 1 : -1)
+      if (tier < 0) continue
+      scored.push({
+        display: display,
+        dLow: dLow,
+        self: id === selfId ? 1 : 0,
+        recent: u.recent,
+        tier: tier
+      })
+    }
+    scored.sort(function(a, b) {
+      if (a.self !== b.self) return a.self - b.self
+      if (a.recent !== b.recent) return a.recent - b.recent
+      if (a.tier !== b.tier) return a.tier - b.tier
+      return a.dLow < b.dLow ? -1 : (a.dLow > b.dLow ? 1 : 0)
+    })
+    var out = []
+    var seen = ({})
+    for (var k = 0; k < scored.length; k++) {
+      if (seen[scored[k].display]) continue
+      seen[scored[k].display] = true
+      out.push(scored[k].display)
+    }
+    return out
+  }
+  function completeNick(dir) {
+    if (!session.composer) return false
+    var t = session.composer.text
+    var c = session.composer.cursorPosition
+    if (session.nickMatches.length > 0 && c === session.nickEnd && session.nickStart >= 0) {
+      var expected = (session.nickHadAt ? "@" : "") + session.nickMatches[session.nickIndex] + session.nickSuffix
+      if (t.substring(session.nickStart, session.nickEnd) === expected) {
+        var nextIdx = (session.nickIndex + dir + session.nickMatches.length) % session.nickMatches.length
+        var nextInserted = (session.nickHadAt ? "@" : "") + session.nickMatches[nextIdx] + session.nickSuffix
+        session.nickIndex = nextIdx
+        session._nickApplying = true
+        session.composer.text = t.substring(0, session.nickStart) + nextInserted + t.substring(session.nickEnd)
+        session.nickEnd = session.nickStart + nextInserted.length
+        session.composer.cursorPosition = session.nickEnd
+        session._nickApplying = false
+        return true
+      }
+      session.resetNickComplete()
+    }
+    var start = c
+    while (start > 0 && !/\s/.test(t.charAt(start - 1))) start--
+    var raw = t.substring(start, c)
+    if (raw === "") return false
+    var hadAt = raw.charAt(0) === "@"
+    var query = hadAt ? raw.substring(1) : raw
+    if (query === "") return false
+    var matches = session.nickCandidates(query)
+    if (matches.length === 0) return false
+    var lineStart = start > 0 ? t.lastIndexOf("\n", start - 1) + 1 : 0
+    var atLineStart = t.substring(lineStart, start).trim() === ""
+    var suffix = atLineStart ? ": " : " "
+    var after = t.substring(c)
+    if (after.charAt(0) === " " && suffix.charAt(suffix.length - 1) === " ") after = after.substring(1)
+    var idx = dir < 0 ? matches.length - 1 : 0
+    var inserted = (hadAt ? "@" : "") + matches[idx] + suffix
+    session.nickMatches = matches
+    session.nickIndex = idx
+    session.nickStart = start
+    session.nickEnd = start + inserted.length
+    session.nickSuffix = suffix
+    session.nickHadAt = hadAt
+    session._nickApplying = true
+    session.composer.text = t.substring(0, start) + inserted + after
+    session.composer.cursorPosition = session.nickEnd
+    session._nickApplying = false
+    return true
   }
 
   // ---------- reply / edit ----------
@@ -597,6 +734,11 @@ Item {
       if (event.key === Qt.Key_Down || event.key === Qt.Key_Right) { session.emojiIndex = (session.emojiIndex + 1) % session.emojiHits.length; return true }
       if (event.key === Qt.Key_Up || event.key === Qt.Key_Left) { session.emojiIndex = (session.emojiIndex + session.emojiHits.length - 1) % session.emojiHits.length; return true }
       if (event.key === Qt.Key_Escape) { session.emojiHits = []; session.emojiStart = -1; return true }
+    }
+    var noExtraMods = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+    if (noExtraMods && (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab)) {
+      var dir = (event.key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier)) ? -1 : 1
+      if (session.completeNick(dir)) return true
     }
     if (event.key === Qt.Key_V && (event.modifiers & Qt.ControlModifier)) { session.pasteOrSend(); return true }
     if (event.key === Qt.Key_M && (event.modifiers & Qt.ControlModifier)) { session.startVoice(); return true }
